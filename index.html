@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Servicebok</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; form-action 'none'; base-uri 'none'">
+<meta name="description" content="Experimental, unofficial, offline service planner for Volvo cars. Not affiliated with Volvo.">
+<meta name="referrer" content="no-referrer">
+<style>
+:root{
+  --bg:#f4f5f7;--card:#ffffff;--ink:#11161d;--muted:#66707d;--line:#e3e6ea;
+  --accent:#1c6bd6;--accent-ink:#fff;--ok:#1f8a4c;--soon:#c27a00;--over:#c8322b;
+  --ok-bg:#e6f4ec;--soon-bg:#fbf0dc;--over-bg:#fbe5e3;--chip:#eef1f5;
+  --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1117;--card:#161b22;--ink:#e8ecf1;--muted:#8b95a3;--line:#262d36;
+  --accent:#4c8ff0;--ok:#3fb871;--soon:#e0a23a;--over:#f06a60;
+  --ok-bg:#15301f;--soon-bg:#33270f;--over-bg:#3a1714;--chip:#1f2630;--shadow:none;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1117;--card:#161b22;--ink:#e8ecf1;--muted:#8b95a3;--line:#262d36;
+  --accent:#4c8ff0;--ok:#3fb871;--soon:#e0a23a;--over:#f06a60;
+  --ok-bg:#15301f;--soon-bg:#33270f;--over-bg:#3a1714;--chip:#1f2630;--shadow:none;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:720px;margin:0 auto;padding-block:16px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 14px}
+h1{font-size:20px;letter-spacing:-.01em;margin:0;font-weight:650}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 4px 8px;font-weight:600}
+.iconbtn{border:1px solid var(--line);background:var(--card);border-radius:10px;width:38px;height:38px;display:grid;place-items:center;cursor:pointer}
+.seg{display:flex;background:var(--chip);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:transparent;padding:9px 10px;border-radius:9px;cursor:pointer;font-weight:550;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow)}
+.car{display:grid;gap:14px;margin-top:12px}
+.car-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.car-name{font-size:18px;font-weight:650}
+.sub{color:var(--muted);font-size:13px}
+.km-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.km-input{flex:1;min-width:150px;display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg)}
+.km-input input{border:0;background:transparent;outline:none;padding:11px 0;width:100%;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.km-input span{color:var(--muted)}
+.btn{border:0;background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:11px 16px;font-weight:600;cursor:pointer}
+.btn.ghost{background:var(--chip);color:var(--ink)}
+.btn.danger{background:var(--over-bg);color:var(--over)}
+.toggle{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.toggle input{display:none}
+.sw{width:42px;height:24px;border-radius:99px;background:var(--line);position:relative;transition:.2s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.toggle input:checked+.sw{background:var(--accent)}
+.toggle input:checked+.sw::after{left:21px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{border-radius:12px;padding:10px 12px;background:var(--chip)}
+.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.stat.over b{color:var(--over)}.stat.soon b{color:var(--soon)}.stat.ok b{color:var(--ok)}
+.stat span{font-size:12px;color:var(--muted)}
+.list{display:grid;gap:8px}
+.item{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:14px 16px;cursor:pointer;align-items:center}
+.item:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.item .t{font-weight:600}
+.tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tag{font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--chip);color:var(--muted);letter-spacing:.02em}
+.tag.extra{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.status{font-size:12px;font-weight:650;padding:4px 9px;border-radius:99px;white-space:nowrap}
+.status.over{background:var(--over-bg);color:var(--over)}
+.status.soon{background:var(--soon-bg);color:var(--soon)}
+.status.ok{background:var(--ok-bg);color:var(--ok)}
+.bar{grid-column:1/-1;height:6px;border-radius:99px;background:var(--chip);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px}
+.meta{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.detail{grid-column:1/-1;display:none;font-size:13px;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px;margin-top:4px}
+.item.open .detail{display:block}
+.detail p{margin:0 0 6px}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));box-shadow:0 8px 24px rgba(0,0,0,.18);padding:14px 22px;border-radius:99px;z-index:5}
+.hist{display:grid;gap:8px}
+.h{padding:14px 16px}
+.h-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.h-top b{font-size:15px}
+.h ul{margin:8px 0 0;padding-left:18px;font-size:13.5px}
+.h .acts{display:flex;gap:8px;margin-top:10px}
+.h .acts button{font-size:13px;padding:7px 12px;border-radius:9px}
+.empty{text-align:center;color:var(--muted);padding:28px 12px}
+.note{font-size:12.5px;color:var(--muted);margin:16px 4px;line-height:1.5}
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;z-index:10;align-items:flex-end;justify-content:center}
+.scrim.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:620px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.scrim{align-items:center}.sheet{border-radius:20px}}
+.sheet h3{margin:0 0 14px;font-size:18px}
+.field{display:grid;gap:5px;margin-bottom:12px}
+.field label{font-size:12.5px;color:var(--muted);font-weight:550}
+.field input,.field textarea,.field select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;outline:none;width:100%}
+.field input:focus,.field textarea:focus{border-color:var(--accent)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.checks{display:grid;gap:6px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px}
+.check{display:flex;gap:10px;align-items:center;padding:8px;border-radius:8px;cursor:pointer}
+.check:hover{background:var(--chip)}
+.check input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.check .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.sheet-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%) translateY(-120%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;transition:.25s;z-index:20}
+.toast.on{transform:translateX(-50%) translateY(0)}
+.hidden{display:none!important}
+.toggle.assume{align-items:flex-start;margin:2px 0 16px;line-height:1.4}
+.toggle.assume .sw{margin-top:2px}
+.sync{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin:0 4px}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.sync.ok i{background:var(--ok)}.sync.warn i{background:var(--soon)}
+.confirm-msg{margin:0 0 6px;color:var(--ink)}
+.hint{margin-top:14px;font-size:13.5px;border-color:color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--card))}
+.detail .btn{font-size:13px;padding:7px 12px;border-radius:9px;margin-top:4px}
+body.sheet-open .fab{display:none}
+.seg.cars{overflow-x:auto;scrollbar-width:none}
+.seg.cars::-webkit-scrollbar{display:none}
+.seg.cars button{flex:1 0 auto;white-space:nowrap}
+.seg.cars button.add{flex:0 0 auto;color:var(--accent)}
+.car-side{display:grid;gap:10px;justify-items:end}
+.btn.sm{font-size:13px;padding:7px 12px;border-radius:9px}
+.field select{appearance:auto}
+.est{font-size:12px;color:var(--muted)}
+.garage-empty{margin-top:12px;text-align:center;padding:32px 20px;display:grid;gap:12px;justify-items:center}
+.garage-empty h2{margin:0;color:var(--ink);font-size:18px;text-transform:none;letter-spacing:0}
+.exp{display:inline-block;vertical-align:middle;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soon);background:var(--soon-bg);border-radius:6px;padding:2px 7px;margin-left:6px}
+.tagline{font-size:12.5px;color:var(--muted);margin-top:2px}
+.legal{margin-top:18px;border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px;font-size:12.5px;color:var(--muted);line-height:1.5}
+.legal p{margin:0}
+.linkbtn{border:0;background:none;padding:0;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.nag{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--soon-bg);color:var(--ink);border-radius:12px;padding:10px 12px}
+.verify{color:var(--ink);font-weight:550}
+.verify.critical{color:var(--over)}
+.legaltext h4{margin:16px 0 4px;font-size:14px;color:var(--ink)}
+.legaltext p{margin:0 0 6px;font-size:13.5px;line-height:1.55;color:var(--ink)}
+.gate ul{margin:8px 0 14px;padding-left:20px;display:grid;gap:6px;font-size:14px;line-height:1.45}
+.gate .accept{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:10px 0;cursor:pointer}
+.gate .accept input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+#gateScrim{z-index:15;background:rgba(0,0,0,.55)}
+#aboutScrim{z-index:16}
+#cfmScrim{z-index:17}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.backup textarea{width:100%;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;margin-top:8px}
+.backup details{margin-top:10px}
+.backup summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px}
+.backup h4{margin:18px 0 8px;font-size:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div class="wrap">
+  <header>
+    <div><h1>Servicebok<span class="exp">Experimental</span></h1><div class="tagline">Unofficial service planner for Volvo cars</div></div>
+    <div style="display:flex;gap:8px">
+      <button class="iconbtn" id="themeBtn" title="Switch light/dark" aria-label="Switch light or dark theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+      <button class="iconbtn" id="settingsBtn" title="Backup & data" aria-label="Backup and data"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+    </div>
+  </header>
+
+  <div class="seg cars" id="carSeg"></div>
+
+  <section class="card garage-empty hidden" id="garageEmpty">
+    <h2>Add your first Volvo</h2>
+    <p class="sub" style="margin:0;max-width:42ch">Choose the model, year, engine and gearbox of any Volvo from 2010 onwards. The app estimates a service plan from publicly available information. Always verify it with official sources.</p>
+    <button class="btn" id="addFirst">＋ Add car</button>
+    <p class="sync" id="syncEmpty"></p>
+  </section>
+
+  <div id="main">
+  <section class="card car" id="carCard">
+    <div class="car-top">
+      <div style="min-width:0">
+        <div class="car-name" id="carName"></div>
+        <div class="sub" id="carSpec"></div>
+      </div>
+      <div class="car-side">
+        <button class="btn ghost sm" id="editCar">Edit car</button>
+        <label class="toggle" title="Towing, many short trips, cold climate, dusty roads or taxi use">
+          <span class="sub">Severe use</span>
+          <input type="checkbox" id="severe"><span class="sw"></span>
+        </label>
+      </div>
+    </div>
+    <div>
+      <div class="sub" style="margin-bottom:6px">Current odometer</div>
+      <div class="km-row">
+        <div class="km-input"><input id="kmInput" inputmode="numeric" placeholder="0" aria-label="Current odometer in km"><span>km</span></div>
+        <button class="btn ghost" id="kmSave">Update</button>
+      </div>
+      <div class="sub" id="kmUpdated" style="margin-top:6px"></div>
+    </div>
+    <div class="stats">
+      <div class="stat over"><b id="nOver">0</b><span>Overdue</span></div>
+      <div class="stat soon"><b id="nSoon">0</b><span>Due soon</span></div>
+      <div class="stat ok"><b id="nOk">0</b><span>OK</span></div>
+    </div>
+  </section>
+
+  <div class="seg" style="margin-top:18px" id="tabSeg">
+    <button data-tab="due" class="on">Service plan</button>
+    <button data-tab="hist">History</button>
+  </div>
+
+  <div id="tab-due">
+    <div class="card hint hidden" id="hint"><b>Getting started:</b> nothing is logged for this car yet, so every job counts from the first-registration date and may show as overdue. Log past services from your service book (or tap a job → <b>Mark done</b>). If the car has been serviced as planned, you can skip that:<br><button class="btn" id="assumeBtn" style="margin-top:10px">Assume all earlier service was done</button></div>
+    <h2 id="dueHead">Needs attention</h2>
+    <div class="list" id="dueList"></div>
+    <h2 id="okHead">Everything else</h2>
+    <div class="list" id="okList"></div>
+  </div>
+
+  <div id="tab-hist" class="hidden">
+    <h2>Service history</h2>
+    <div class="hist" id="histList"></div>
+  </div>
+  </div>
+
+  <p class="note">Intervals are compiled, with the help of AI, from publicly available information for Nordic and European markets, plus <b>Extra</b> jobs that independent specialists often suggest. They may be wrong, incomplete or out of date, and they vary by market, engine and model year. Always check your official service booklet, the manufacturer’s app or an authorised workshop. Tap a job for details and sources.</p>
+  <footer class="legal">
+    <p class="nag hidden" id="backupNag"><span id="nagText"></span><button class="btn sm" id="nagBtn">Back up now</button></p>
+    <p class="sync" id="sync"><i></i><span>Saved in this browser only.</span></p>
+    <p><b>Experimental · Unofficial · Made with AI.</b> Not affiliated with, endorsed or sponsored by Volvo Cars or AB Volvo. All information may be incorrect: verify everything with official sources before acting. Provided as is, without warranty. Use entirely at your own risk. <button class="linkbtn" id="aboutBtn">About &amp; full disclaimer</button></p>
+    <p>Servicebok · Apache License 2.0 · No data leaves this device.</p>
+  </footer>
+</div>
+
+<button class="btn fab" id="logBtn">＋ Log service</button>
+
+<!-- Log sheet -->
+<div class="scrim" id="logScrim">
+  <form class="sheet" id="logForm">
+    <h3 id="logTitle">Log service</h3>
+    <div class="row2">
+      <div class="field"><label for="fDate">Date</label><input type="date" id="fDate" required></div>
+      <div class="field"><label for="fKm">Odometer (km)</label><input id="fKm" inputmode="numeric" required></div>
+    </div>
+    <div class="field"><label>Work performed</label><div class="checks" id="fChecks"></div></div>
+    <div class="row2">
+      <div class="field"><label for="fShop">Workshop</label><input id="fShop" placeholder="e.g. Volvo Bilia"></div>
+      <div class="field"><label for="fCost">Cost</label><input id="fCost" inputmode="decimal" placeholder="kr"></div>
+    </div>
+    <div class="field"><label for="fNotes">Notes</label><textarea id="fNotes" rows="2" placeholder="Parts, oil spec, observations…"></textarea></div>
+    <div class="sheet-acts">
+      <button type="button" class="btn ghost" id="logCancel">Cancel</button>
+      <button type="submit" class="btn">Save</button>
+    </div>
+  </form>
+</div>
+
+<!-- Car sheet -->
+<div class="scrim" id="carScrim">
+  <form class="sheet" id="carForm">
+    <h3 id="carTitle">Add car</h3>
+    <div class="row2">
+      <div class="field"><label for="cModel">Model</label><select id="cModel"></select></div>
+      <div class="field"><label for="cYear">Model year</label><select id="cYear"></select></div>
+    </div>
+    <div class="field"><label for="cPt">Engine</label><select id="cPt"></select></div>
+    <div class="field"><label for="cGb">Gearbox</label><select id="cGb"></select></div>
+    <div class="field" id="cAwdWrap"><label for="cAwd">Drive</label><select id="cAwd"><option value="0">Front-wheel drive</option><option value="1">All-wheel drive (AWD)</option></select></div>
+    <div class="field"><label for="cName">Name</label><input id="cName" placeholder="e.g. Family car"></div>
+    <div class="row2">
+      <div class="field"><label for="cReg">Registration plate</label><input id="cReg" placeholder="ABC 123"></div>
+      <div class="field"><label for="cFirst">First registered</label><input type="date" id="cFirst" required></div>
+    </div>
+    <div class="field"><label for="cKm">Current odometer (km)</label><input id="cKm" inputmode="numeric" placeholder="e.g. 148000"></div>
+    <label class="toggle assume" for="cAssume"><input type="checkbox" id="cAssume"><span class="sw"></span><span><b>Assume earlier service was done on schedule</b><br><span class="sub">Jobs you haven’t logged count from their last planned point, estimated from the current mileage and first-registration date. Logged services always take priority.</span></span></label>
+    <div class="sheet-acts">
+      <button type="button" class="btn danger" id="cRemove" style="margin-right:auto">Remove car</button>
+      <button type="button" class="btn ghost" id="cCancel">Cancel</button>
+      <button type="submit" class="btn" id="cSave">Add car</button>
+    </div>
+  </form>
+</div>
+
+<!-- Backup sheet -->
+<div class="scrim" id="setScrim">
+  <div class="sheet backup">
+    <h3>Backup &amp; data</h3>
+    <p class="sub" style="margin-top:0">Your cars and history are stored only in this browser on this device. Browsers can delete stored data, so export a backup regularly and keep it somewhere safe, such as cloud storage or email to yourself.</p>
+    <p class="sub" id="lastBackup"></p>
+    <h4>Export a backup</h4>
+    <div class="btnrow">
+      <button class="btn" id="exportBtn">Download backup file</button>
+      <button class="btn ghost hidden" id="shareBtn">Share backup…</button>
+      <button class="btn ghost" id="copyBtn">Copy backup text</button>
+    </div>
+    <details id="showDetails"><summary>Show backup text</summary>
+      <p class="sub">If downloading doesn’t work on your device, select all of this text and save it in a note or text file.</p>
+      <textarea id="backupArea" rows="7" readonly aria-label="Backup text"></textarea>
+    </details>
+    <h4>Restore a backup</h4>
+    <p class="sub" style="margin-top:0">Restoring replaces all cars and history in this browser.</p>
+    <div class="btnrow">
+      <button class="btn ghost" id="importBtn">Restore from file…</button>
+      <input type="file" id="importFile" accept="application/json,.json,.txt" class="hidden">
+    </div>
+    <details><summary>Restore from pasted text</summary>
+      <textarea id="pasteArea" rows="5" aria-label="Paste backup text here" placeholder="Paste the backup text here"></textarea>
+      <div class="btnrow" style="margin-top:8px"><button class="btn ghost" id="pasteBtn">Restore from text</button></div>
+    </details>
+    <h4>Erase</h4>
+    <div class="btnrow"><button class="btn danger" id="resetBtn">Erase all data</button></div>
+    <div class="sheet-acts"><button class="btn ghost" id="setClose">Close</button></div>
+  </div>
+</div>
+
+<!-- About & disclaimer -->
+<div class="scrim" id="aboutScrim">
+  <div class="sheet" role="dialog" aria-labelledby="aboutTitle">
+    <h3 id="aboutTitle">About Servicebok &amp; full disclaimer</h3>
+    <p style="margin-top:0">Servicebok is an <b>experimental, unofficial</b> offline service planner and logbook for Volvo cars from 2010 onwards, made with the help of AI and shared free of charge under the Apache License 2.0.</p>
+<div class="legaltext">
+<p class="sub">Version 1.0 · 3 December 2026 · Applies to Servicebok and every copy, fork or modified version of it distributed by its authors.</p>
+
+<h4>1. Experimental software</h4>
+<p>Servicebok is <b>experimental</b>, unfinished software. It is provided free of charge for personal, informational and non-commercial use only. It may stop working, change, lose data or show wrong results at any time.</p>
+
+<h4>2. Made with AI: all information may be incorrect</h4>
+<p>The source code, the maintenance intervals, the explanatory notes and the calculations in Servicebok were <b>created with the help of an artificial-intelligence (AI) system</b>. They have not been checked or approved by Volvo, by a qualified mechanic or by any other expert. They may contain errors, omissions, outdated, mistaken or invented information, wrong source references and incorrect calculations. <b>Assume that any information shown by the app may be wrong.</b></p>
+
+<h4>3. Do not rely on it: verify everything with official sources</h4>
+<p><b>Do not trust or act on any information in Servicebok without first verifying it independently with official sources</b>: your vehicle’s official service booklet or owner’s manual, the manufacturer’s own app or website, or an authorised workshop. Servicebok is not a substitute for the manufacturer’s maintenance schedule, for professional advice or for inspection of your vehicle by a qualified mechanic. Real maintenance requirements depend on market, model year, engine, gearbox, software version, driving conditions and the vehicle’s condition, and they change over time.</p>
+
+<h4>4. Safety-critical maintenance is your responsibility</h4>
+<p>Some maintenance, such as timing belts, brakes and brake fluid, is safety-critical. Doing it late or wrongly can cause engine destruction, breakdowns, accidents, injury or death. You alone are responsible for maintaining your vehicle correctly and for deciding what maintenance is done and when.</p>
+
+<h4>5. No affiliation with Volvo</h4>
+<p>Servicebok is an independent, unofficial project. It is not affiliated with, authorised, endorsed, sponsored or approved by Volvo Car Corporation, AB Volvo, Volvo Trademark Holding AB, or any of their affiliates, importers or dealers. “Volvo” and Volvo model names are trademarks of their respective owners. They are used only to identify the vehicles the app is meant to be used with. No trademark rights are claimed or granted.</p>
+
+<h4>6. Use entirely at your own risk</h4>
+<p>Any use of Servicebok, and any decision you make based on it, is <b>entirely at your own risk</b>. You accept full responsibility for all consequences.</p>
+
+<h4>7. No warranty</h4>
+<p>Servicebok is provided “AS IS” and “AS AVAILABLE”, with all faults and without warranty of any kind, whether express, implied or statutory, including without limitation any warranty of accuracy, completeness, reliability, availability, merchantability, satisfactory quality, fitness for a particular purpose, title or non-infringement.</p>
+
+<h4>8. Limitation of liability</h4>
+<p>To the maximum extent permitted by applicable law, in no event shall the authors, copyright holders, contributors or distributors of Servicebok be liable for any claim, loss or damage of any kind, whether direct, indirect, incidental, special, exemplary, consequential or punitive, including without limitation damage to or failure of any vehicle, engine or component; repair, replacement or towing costs; personal injury or death; damage to property; loss or corruption of data or records; loss of warranty, insurance cover or resale value; or loss of time, use, income or profit. This applies however caused and under any theory of liability, whether in contract, tort (including negligence), strict liability, product liability or otherwise, arising out of or in connection with the software, its information, or its use or inability to use, even if advised of the possibility of such damage.</p>
+
+<h4>9. Your data and backups</h4>
+<p>Everything you enter is stored only in your web browser on your own device. Nothing is sent to the authors or anyone else. Browsers can delete stored data, for example when site data is cleared, in private browsing, under storage pressure or after updates. You are solely responsible for exporting and safely keeping backups. The authors cannot access, recover or restore your data.</p>
+
+<h4>10. Release and indemnity</h4>
+<p>To the maximum extent permitted by applicable law, you release the authors, copyright holders, contributors and distributors from all claims arising from your use of or reliance on Servicebok, and you agree to indemnify and hold them harmless from any claim by a third party arising from your use, misuse or distribution of it.</p>
+
+<h4>11. Free and non-commercial</h4>
+<p>Servicebok is given away free of charge. It contains no advertising, payments, donations, sponsorship, tracking or analytics, and it does not collect personal data. It is not supplied in the course of a commercial activity. No support, maintenance, updates or corrections are promised.</p>
+
+<h4>12. Mandatory law</h4>
+<p>Nothing in this disclaimer excludes or limits any liability that cannot lawfully be excluded or limited under the law that applies to you, but only to the minimum extent that law requires. If any part of this disclaimer is found unenforceable, it shall be limited to the minimum extent necessary, and the rest remains in full effect.</p>
+
+<h4>13. License</h4>
+<p>The software is licensed under the Apache License, Version 2.0. Its sections 7 (Disclaimer of Warranty) and 8 (Limitation of Liability) apply in addition to this disclaimer. Copyright 2026 tvofi and the Servicebok contributors.</p>
+
+<h4>14. Acceptance and changes</h4>
+<p>By using Servicebok you confirm that you have read, understood and accepted this disclaimer. If you do not agree, do not use the software. This disclaimer may change, and the app will ask you to accept it again when it does.</p>
+
+<h4>Privacy</h4>
+<p>Servicebok runs entirely offline in your browser. It makes no network connections; the page enforces this with a Content Security Policy. It uses no cookies, analytics or third-party services. Exported backup files stay wherever you choose to save them.</p>
+</div>
+
+    <h4 style="margin:16px 0 4px">Sources</h4>
+    <p class="sub">Each job shows the public source its interval is based on. Sources are cited for reference only; no text or tables from them are reproduced.</p>
+    <div class="sheet-acts"><button class="btn" id="aboutClose">Close</button></div>
+  </div>
+</div>
+
+<!-- First-use acceptance -->
+<div class="scrim" id="gateScrim">
+  <div class="sheet gate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+    <h3 id="gateTitle">Before you use Servicebok</h3>
+    <ul>
+      <li>This is <b>experimental</b> software.</li>
+      <li>It was <b>made with AI</b>. <b>Any information in it may be incorrect.</b></li>
+      <li><b>Do not trust anything it shows</b> without verifying it yourself with official sources: your service booklet, the manufacturer or an authorised workshop.</li>
+      <li>It is <b>not affiliated with Volvo</b> in any way.</li>
+      <li>It comes with <b>no warranty</b>, and the authors accept <b>no liability</b> for any damage, cost, injury or data loss.</li>
+      <li>Any use is <b>entirely at your own risk</b>.</li>
+      <li>Your data stays in this browser. <b>You</b> are responsible for backups.</li>
+    </ul>
+    <p><button class="linkbtn" id="gateRead">Read the full disclaimer</button></p>
+    <label class="accept" for="gateCheck"><input type="checkbox" id="gateCheck"><span>I have read and accept the full disclaimer, and I understand that I use Servicebok entirely at my own risk.</span></label>
+    <div class="sheet-acts"><button class="btn" id="gateOk" disabled>Accept and continue</button></div>
+  </div>
+</div>
+
+<div class="scrim" id="cfmScrim">
+  <div class="sheet" role="alertdialog" aria-labelledby="cfmTitle">
+    <h3 id="cfmTitle">Are you sure?</h3>
+    <p class="confirm-msg" id="cfmMsg"></p>
+    <div class="sheet-acts">
+      <button class="btn ghost" id="cfmNo">Cancel</button>
+      <button class="btn danger" id="cfmYes">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ Catalogue: Volvo models 2010 onwards ============ */
+const NOW_YEAR = new Date().getFullYear();
+// [name, first model year, last model year (null = still sold), type: ice | bev | both]
+const MODELS = [
+  ['C30',2010,2013,'ice'], ['C70',2010,2013,'ice'], ['S40',2010,2012,'ice'], ['V50',2010,2012,'ice'],
+  ['V40',2012,2019,'ice'], ['V40 Cross Country',2013,2019,'ice'],
+  ['S60',2010,null,'ice'], ['V60',2011,null,'ice'], ['V60 Cross Country',2015,null,'ice'],
+  ['S80',2010,2016,'ice'], ['V70',2010,2016,'ice'], ['XC70',2010,2016,'ice'],
+  ['XC60',2010,null,'ice'], ['XC90',2010,null,'ice'],
+  ['S90',2016,null,'ice'], ['V90',2016,null,'ice'], ['V90 Cross Country',2017,null,'ice'],
+  ['XC40',2018,null,'both'], ['C40',2021,2024,'bev'], ['EX40',2024,null,'bev'], ['EC40',2024,null,'bev'],
+  ['EX30',2024,null,'bev'], ['EX90',2024,null,'bev'], ['ES90',2025,null,'bev'],
+].map(([name,from,to,type]) => ({name, from, to: to||NOW_YEAR, type}));
+
+// belt: [km, months, severe km, severe months] or null for a timing chain / electric
+const PT = {
+  d5:    {name:'2.0/2.4 5-cyl diesel (D3/D4/D5, D5204T/D5244T)', fuel:'diesel', from:2010, to:2015, belt:[160000,120,120000,96], src:'beltD5'},
+  d16:   {name:'1.6 diesel (D2/DRIVe, D4162T)', fuel:'diesel', from:2010, to:2015, belt:[140000,120,120000,96], src:'beltD16'},
+  vead:  {name:'2.0 Drive-E diesel (D2–D5, D4204T)', fuel:'diesel', from:2014, to:2020, belt:[150000,120,140000,96], src:'belt'},
+  mhevd: {name:'2.0 diesel mild hybrid (B4/B5 diesel)', fuel:'diesel', from:2019, to:2024, belt:[150000,120,140000,96], src:'belt'},
+  d6:    {name:'Diesel plug-in hybrid (D5/D6 Twin Engine)', fuel:'diesel', phev:true, from:2012, to:2018, belt:[160000,120,120000,96], src:'beltD5'},
+  t5c:   {name:'2.0/2.5 5-cyl petrol (T/T5, B5204T/B5254T)', fuel:'petrol', from:2010, to:2016, belt:[180000,120,120000,96], src:'beltT5'},
+  t16:   {name:'1.6 petrol turbo (T3/T4, B4164T)', fuel:'petrol', from:2010, to:2015, belt:[160000,120,120000,96], src:'beltT16'},
+  gtdi:  {name:'2.0 petrol turbo (T5 GTDi, B4204T6/T7)', fuel:'petrol', from:2010, to:2015, belt:null},
+  t6c:   {name:'3.0/3.2 6-cyl or 4.4 V8 petrol (T6, 3.2, V8)', fuel:'petrol', from:2010, to:2016, belt:null},
+  veap:  {name:'2.0 Drive-E petrol (T2–T6, B4204T)', fuel:'petrol', from:2014, to:2020, belt:[240000,120,150000,96], src:'beltVEAP'},
+  p3:    {name:'1.5 3-cyl petrol (T2/T3, B3154T)', fuel:'petrol', from:2018, to:NOW_YEAR, belt:[240000,120,150000,96], src:'beltVEAP'},
+  mhevp: {name:'Petrol mild hybrid (B3/B4/B5/B6)', fuel:'petrol', from:2019, to:NOW_YEAR, belt:[240000,120,150000,96], src:'beltVEAP'},
+  phev:  {name:'Petrol plug-in hybrid (T5/T6/T8 Twin Engine / Recharge)', fuel:'petrol', phev:true, from:2015, to:NOW_YEAR, belt:[240000,120,150000,96], src:'beltVEAP'},
+  bev:   {name:'Fully electric (Recharge / EX models)', fuel:'bev', from:2020, to:NOW_YEAR, belt:null},
+};
+
+const GB = {
+  manual:{name:'Manual', from:2010, to:NOW_YEAR},
+  aisin6:{name:'6-speed automatic (Aisin Geartronic)', from:2010, to:2019},
+  aisin8:{name:'8-speed automatic (Aisin Geartronic)', from:2014, to:NOW_YEAR},
+  ps6:   {name:'6-speed Powershift dual-clutch', from:2010, to:2015},
+  dct7:  {name:'7-speed dual-clutch', from:2019, to:NOW_YEAR},
+  ev:    {name:'Single-speed (electric)', from:2020, to:NOW_YEAR},
+};
+
+const PRESETS = {};
+
+function modelOf(name){ return MODELS.find(m=>m.name===name) || MODELS[0]; }
+function ptOptions(model, year){
+  const m = modelOf(model);
+  const fits = id => PT[id].from <= year && year <= PT[id].to;
+  let ids = Object.keys(PT).filter(id => m.type==='bev' ? id==='bev' : m.type==='ice' ? id!=='bev' && fits(id) : fits(id));
+  if(!ids.length) ids = m.type==='bev' ? ['bev'] : Object.keys(PT).filter(id=>id!=='bev');
+  return ids;
+}
+function gbOptions(pt, year){
+  if(PT[pt].fuel==='bev') return ['ev'];
+  if(pt==='d6') return ['aisin6'];
+  if(pt==='phev') return ['aisin8','dct7'].filter(g => GB[g].from<=year);
+  let ids = Object.keys(GB).filter(g => g!=='ev' && GB[g].from<=year && year<=GB[g].to);
+  return ids.length ? ids : ['manual'];
+}
+function specOf(c){
+  const p = PT[c.pt], g = GB[c.gb];
+  return [c.year, p ? p.name : '', g ? g.name : '', p && p.fuel==='bev' ? (c.awd ? 'Dual motor AWD' : 'Single motor') : (c.awd ? 'AWD' : 'FWD')].filter(Boolean).join(' · ');
+}
+
+/* ============ Service jobs per car ============ */
+const SRC = {
+  volvoBook:'Volvo service & warranty booklet / owner’s manual (Nordic schedule: service every 30,000 km or 12 months)',
+  volvoEV:'Volvo fully-electric maintenance sheets: service every 2 years (30,000 km in Nordic schedules, 20,000 miles in the US)',
+  haynes:'Haynes maintenance plans for Volvo models (uk.haynes.com)',
+  belt:'Volvo data via parts catalogues and Swedish specialists: 150,000 km / 10 years on 2.0 Drive-E diesels (autodoc.co.uk, bilberoende.se, minbilkoll.se). Owner reports say Volvo later cut this to ~144,000 km.',
+  beltD5:'Volvo schedule quoted by volvohowto.com: 160,000 km / 10 years for the 5-cylinder diesel.',
+  beltD16:'Volvo service information as reported by owners: changed to 140,000 km / 10 years for the 1.6 diesel (D4162T).',
+  beltT5:'Parts catalogues (autodoc.co.uk): 180,000 km / 10 years for most B5254T versions. One listing gives 70,000 km for an early V50 T5, so check your VIN.',
+  beltT16:'No official figure found for the 1.6 petrol (B4164T). 160,000 km / 10 years is a cautious estimate; confirm with a Volvo workshop.',
+  beltVEAP:'Haynes lists 240,000 km / 10 years for Drive-E petrol engines. Specialists (autohints.com) advise 120,000–150,000 km or 7–8 years, used here for severe use.',
+  chain:'This engine has a timing chain, so there is no scheduled belt change.',
+  atf:'Volvo calls automatic gearbox oil a “lifetime” fill under normal use, and specifies ~84,000 km for towing or hard use. Specialists and Swedish service sites advise 60,000 km (fordonsboken.se, swedespeed.com, volvoforums.org.uk).',
+  dct:'Dual-clutch gearboxes are sensitive to oil condition. Specialists commonly advise an oil change around 60,000 km; some markets include it in Volvo’s own schedule.',
+  manual:'Volvo treats manual gearbox oil as a lifetime fill. Many workshops change it around 150,000 km or 10 years.',
+  brake:'Volvo / Haynes: renew brake fluid every 24 months (12 months in humid or mountainous areas)',
+  awd:'Volvo has listed the Haldex AWD coupling oil (and filter on later generations) at every 3rd service or 60,000 km in many markets; specialists strongly advise it.',
+  common:'General workshop practice',
+};
+
+function itemsFor(car){
+  const p = PT[car.pt] || PT.vead, fuel = p.fuel, ev = fuel==='bev', ice = !ev;
+  const L = [];
+  const add = o => L.push(o);
+  add(ev ? {id:'service', name:'Scheduled service (inspection)', kind:'volvo', km:30000, mo:24, sMo:12,
+            note:'Volvo’s scheduled service for electric cars: inspection of brakes, suspension, tyres, high-voltage system and software updates.', src:'volvoEV'}
+         : {id:'service', name:'Annual service (inspection)', kind:'volvo', km:30000, mo:12,
+            note:'Volvo’s scheduled service: multi-point inspection of brakes, steering, suspension, exhaust, lights, fluids, software update and service reminder reset.', src:'volvoBook'});
+  if(ice) add({id:'oil', name:'Engine oil & oil filter', kind:'volvo', km:30000, mo:12, sKm:15000, sMo:12,
+    note: fuel==='diesel' ? 'Use Volvo-approved low-SAPS oil (0W-20 or 0W-30 to Volvo spec, depending on engine) to protect the DPF. Severe use (short trips, towing, cold climate) halves the km interval.'
+                          : 'Use oil to Volvo’s specification for your engine (0W-20 on Drive-E engines). Severe use (short trips, towing, cold climate) halves the km interval.', src:'volvoBook'});
+  add(ev ? {id:'cabin', name:'Cabin / pollen filter', kind:'volvo', km:30000, mo:24, sMo:12, note:'Replaced at every scheduled service. Change it yearly in dusty or polluted conditions.', src:'volvoEV'}
+         : {id:'cabin', name:'Cabin / pollen filter', kind:'volvo', km:30000, mo:12, sKm:15000, sMo:12, note:'Replaced at every annual service. Change it more often in dusty conditions or heavy traffic.', src:'haynes'});
+  if(ice) add({id:'air', name:'Engine air filter', kind:'volvo', km:60000, mo:48, sKm:30000, sMo:24, note:'Every second service. Change it sooner on gravel or dusty roads.', src:'haynes'});
+  if(fuel==='diesel') add({id:'fuel', name:'Diesel fuel filter', kind:'volvo', km:60000, mo:24, sKm:30000, sMo:24,
+    note:'Change it sooner where winters are cold or fuel quality is poor. Water in the filter causes rough starting. Volvo has varied this interval between markets, so check your booklet.', src:'volvoBook'});
+  if(fuel==='petrol') add({id:'plugs', name:'Spark plugs', kind:'volvo', km:60000, mo:48, sKm:45000, sMo:36,
+    note:'Worn plugs cause misfires and higher fuel use. Turbo engines driven hard may need them sooner.', src:'haynes'});
+  add({id:'brake', name:'Brake fluid', kind:'volvo', km:null, mo:24, sMo:12,
+    note:'Brake fluid absorbs moisture over time. Change it every 2 years whatever the mileage, or every year in humid or mountainous areas.', src:'brake'});
+  if(p.belt){
+    const [km,mo,sKm,sMo] = p.belt;
+    add({id:'belt', name:'Timing belt, tensioner & water pump', kind:'volvo', km, mo, sKm, sMo,
+      note:'An interference engine: a broken belt destroys the engine. Replace the timing belt kit and water pump together, usually with the auxiliary belt. Specialists often advise changing earlier than Volvo’s figure in cold climates or with hard use.', src:p.src});
+    add({id:'aux', name:'Auxiliary drive belt', kind:'volvo', km, mo, note:'Usually replaced together with the timing belt. Inspect it at every service for cracks.', src:p.src});
+  } else if(ice){
+    add({id:'aux', name:'Auxiliary drive belt', kind:'extra', km:120000, mo:96,
+      note:'This engine has a timing chain, so there is no timing belt to change. The auxiliary drive belt still wears: inspect it at every service and replace it around 120,000 km or 8 years.', src:'chain'});
+  }
+  // gearbox
+  if(car.gb==='aisin6' || car.gb==='aisin8') add({id:'atf', name:'Automatic gearbox oil change', kind:'extra', km:60000, mo:72, sKm:40000, sMo:48,
+    note:'Volvo lists the gearbox oil as a lifetime fill. Independent specialists still advise a change around 60,000 km (sooner when towing) to keep shifts smooth and extend gearbox life. Use Aisin-spec fluid, and ask for an adaptation reset in VIDA afterwards.', src:'atf'});
+  if(car.gb==='ps6' || car.gb==='dct7') add({id:'atf', name:'Dual-clutch gearbox oil change', kind:'extra', km:60000, mo:72, sKm:40000, sMo:48,
+    note:'Dual-clutch gearboxes wear their clutches and mechatronics faster on old oil. Use the exact Volvo-specified fluid and have the clutch adaptation reset afterwards.', src:'dct'});
+  if(car.gb==='manual') add({id:'atf', name:'Manual gearbox oil change', kind:'extra', km:150000, mo:120,
+    note:'Fresh oil keeps shifts smooth, especially in cold weather. Cheap insurance on a high-mileage car.', src:'manual'});
+  // all-wheel drive (mechanical, not the electric rear axle on plug-in hybrids or EVs)
+  if(car.awd && ice && !p.phev){
+    add({id:'haldex', name:'AWD coupling (Haldex) oil & filter', kind:'extra', km:60000, mo:36, sKm:45000, sMo:24,
+      note:'Old oil and a clogged filter make the AWD coupling stop engaging the rear wheels. Many Volvo markets list this at every third service.', src:'awd'});
+    add({id:'diff', name:'Rear differential & angle gear oil', kind:'extra', km:120000, mo:96,
+      note:'Volvo treats these as lifetime fills; specialists change them around 120,000 km, earlier if you tow.', src:'common'});
+  }
+  if(ice) add({id:'coolant', name:'Coolant replacement', kind:'extra', km:null, mo:96,
+    note:'Volvo treats coolant as long-life with no fixed interval. Many workshops advise renewing it every ~8 years, or together with the water pump, because its corrosion inhibitors wear out.', src:'common'});
+  if(p.phev || ev) add({id:'hv', name:'High-voltage battery & charging check', kind:'extra', km:null, mo:24,
+    note:'A health report on the high-voltage battery, cooling circuit and charging port. Usually included in Volvo’s service if you ask for it.', src:'common'});
+  add({id:'ac', name:'A/C service (regas & check)', kind:'extra', km:null, mo:24,
+    note: ev||p.phev ? 'On electrified Volvos the A/C also cools the battery, so a weak system can limit charging speed. Check it every 2 years.' : 'A/C systems lose some refrigerant every year. A service every 2 years keeps cooling and demisting working well.', src:'common'});
+  add({id:'wipers', name:'Wiper blades', kind:'extra', km:null, mo:12, note:'Replace them every year, ideally before winter.', src:'common'});
+  add({id:'battery', name:'12 V battery test', kind:'extra', km:null, mo:12,
+    note:'A weak 12 V battery causes strange faults even on hybrid and electric cars. Test it every autumn and expect to replace it after about 5–7 years.', src:'common'});
+  add({id:'tyres', name:'Seasonal tyre change & check', kind:'extra', km:null, mo:6,
+    note:'Summer and winter tyres: check tread depth (winter at least 3 mm legally in Sweden, 4+ mm recommended), pressures and wheel bolt torque.', src:'common'});
+  add(ev||p.phev ? {id:'brakes', name:'Brake discs & calipers (corrosion check)', kind:'extra', km:null, mo:12,
+                    note:'Regenerative braking means the discs are rarely used, so they rust and calipers seize. Clean and lubricate yearly on road-salt cars.', src:'common'}
+                 : {id:'brakes', name:'Brake discs & pads (wear check)', kind:'extra', km:30000, mo:12,
+                    note:'Inspect at every service. Clean and lubricate the rear calipers on road-salt cars. Pads typically last 40–80,000 km.', src:'common'});
+  if(fuel==='diesel') add({id:'egr', name:'Intake / EGR & DPF health check', kind:'extra', km:120000, mo:60,
+    note:'Short-trip diesels build up soot in the intake, EGR and DPF. Do a long motorway run regularly. Specialists advise an intake/EGR inspection or clean around 120,000 km.', src:'common'});
+  return L;
+}
+
+const SOON_KM = 3000, SOON_DAYS = 60;
+
+/* ============ Helpers ============ */
+const $ = id => document.getElementById(id);
+const fmt = n => n==null||isNaN(n) ? '–' : Math.round(n).toLocaleString('sv-SE');
+const localISO = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today = () => localISO(new Date());
+const parseD = s => { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
+const addMonths = (s,mo) => { const d=parseD(s); d.setMonth(d.getMonth()+mo); return d; };
+const daysBetween = (a,b) => Math.round((b-a)/864e5);
+const dstr = d => d.toLocaleDateString('sv-SE');
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseInt(String(v??'').replace(/[^\d]/g,''),10); return isNaN(n)?null:n; };
+const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),2400); }
+
+/* ============ State & storage ============ */
+const KEY = 'servicebok.v1';
+// A car: {id, model, year, pt, gb, awd, name, reg, firstReg, km, kmAt, severe, assumed, added}
+function normCar(id, d){
+  const base = Object.assign({model:'V70', year:2016, pt:'vead', gb:'aisin8', awd:false, name:'', firstReg:'', added:Date.now()}, PRESETS[id]||{});
+  const c = Object.assign({km:null, kmAt:null, severe:false, assumed:false, reg:''}, base, d||{}, {id});
+  if(!PT[c.pt]) c.pt = ptOptions(c.model, c.year)[0];
+  if(!GB[c.gb]) c.gb = gbOptions(c.pt, c.year)[0];
+  if(!c.firstReg) c.firstReg = c.year + '-01-01';
+  if(!c.name) c.name = 'Volvo ' + c.model;
+  c.awd = !!c.awd; c.severe = !!c.severe; c.assumed = !!c.assumed;
+  return c;
+}
+function presetState(){ const cars={}; Object.keys(PRESETS).forEach(id=>cars[id]=normCar(id,{})); return {cars, log:[]}; }
+function fromSaved(d){
+  const cars = {};
+  Object.entries((d && d.cars) || {}).forEach(([id,c]) => { if(c && typeof c==='object') cars[id] = normCar(id, c); });
+  const log = Array.isArray(d && d.log) ? d.log.filter(e=>e && e.id && e.car && e.date && Array.isArray(e.items)) : [];
+  return {cars, log};
+}
+function loadLocal(){
+  try{ const raw = localStorage.getItem(KEY); if(raw) return fromSaved(JSON.parse(raw)); }catch(e){}
+  return presetState();
+}
+let S = loadLocal();
+let active = null;
+try{ active = localStorage.getItem(KEY+'.active'); }catch(_){}
+let synced = false;
+function saveLocal(){ try{ localStorage.setItem(KEY, JSON.stringify({version:2, cars:S.cars, log:S.log})); localStorage.setItem(KEY+'.changed', new Date().toISOString()); }catch(e){} }
+function setActive(id){ active = id; try{ localStorage.setItem(KEY+'.active', id||''); }catch(_){} }
+const carList = () => Object.values(S.cars).sort((a,b)=>(a.added||0)-(b.added||0));
+const cur = () => S.cars[active] || carList()[0] || null;
+
+const carDoc = c => ({model:c.model, year:c.year, pt:c.pt, gb:c.gb, awd:!!c.awd, name:c.name, reg:c.reg||'', firstReg:c.firstReg,
+  km:c.km??null, kmAt:c.kmAt??null, severe:!!c.severe, assumed:!!c.assumed, added:c.added||Date.now()});
+const entryDoc = e => ({car:e.car, date:e.date, km:e.km, items:e.items, shop:e.shop||'', cost:e.cost||'', notes:e.notes||''});
+// Everything is stored in this browser only.
+function persistCar(){ saveLocal(); }
+function persistEntry(){ saveLocal(); }
+function removeEntry(){ saveLocal(); }
+function removeCarDocs(){ saveLocal(); }
+function persistAll(){ saveLocal(); }
+
+function connect(){
+  synced = true;
+  render();
+}
+
+function ask(title, msg, yes){
+  return new Promise(res => {
+    $('cfmTitle').textContent=title; $('cfmMsg').textContent=msg; $('cfmYes').textContent=yes;
+    const sc=$('cfmScrim'); sc.classList.add('on');
+    const end = v => { sc.classList.remove('on'); $('cfmYes').onclick=$('cfmNo').onclick=sc.onclick=null; res(v); };
+    $('cfmYes').onclick=()=>end(true); $('cfmNo').onclick=()=>end(false); sc.onclick=e=>{ if(e.target===sc) end(false); };
+  });
+}
+
+/* ============ Due logic ============ */
+// Last planned service point before today, assuming every service was done on schedule.
+// Mileage is assumed to grow evenly from first registration to the current reading.
+function assumeLast(car, km, mo, now){
+  if(!car.firstReg || car.km==null) return null;
+  const start = parseD(car.firstReg), days = daysBetween(start, now);
+  if(days <= 0) return null;
+  const perDay = car.km / days;
+  let d = start, last = null;
+  for(let i=0; i<400; i++){
+    let next = null;
+    if(km && perDay > 0) next = new Date(d.getTime() + (km/perDay)*864e5);
+    if(mo){ const t = new Date(d); t.setMonth(t.getMonth()+mo); if(!next || t < next) next = t; }
+    if(!next || next > now) break;
+    d = next;
+    last = {date: localISO(d), km: Math.round(perDay*daysBetween(start, d)/100)*100, assumed: true};
+  }
+  return last;
+}
+function compute(car){
+  const severe = car.severe, curKm = car.km, now = new Date(); now.setHours(0,0,0,0);
+  return itemsFor(car).map(it => {
+    const km = severe && it.sKm ? it.sKm : it.km;
+    const mo = severe && it.sMo ? it.sMo : it.mo;
+    const last = S.log.filter(e => e.car===car.id && e.items.includes(it.id))
+                      .sort((a,b)=> b.date.localeCompare(a.date) || b.km-a.km)[0];
+    let base = last;
+    if(car.assumed && curKm!=null){ const a = assumeLast(car, km, mo, now); if(a && (!last || a.date > last.date)) base = a; }
+    const baseDate = base ? base.date : car.firstReg;
+    const baseKm = base ? base.km : 0;
+    let kmLeft=null, dueKm=null, kmFrac=0;
+    if(km){ dueKm = baseKm + km; if(curKm!=null){ kmLeft = dueKm - curKm; kmFrac = (curKm-baseKm)/km; } }
+    let daysLeft=null, dueDate=null, tFrac=0;
+    if(mo && baseDate){ dueDate = addMonths(baseDate, mo); daysLeft = daysBetween(now, dueDate);
+      const span = daysBetween(parseD(baseDate), dueDate); tFrac = span>0 ? (span-daysLeft)/span : 1; }
+    let status='ok';
+    if((kmLeft!=null && kmLeft<=0) || (daysLeft!=null && daysLeft<=0)) status='over';
+    else if((kmLeft!=null && kmLeft<=SOON_KM) || (daysLeft!=null && daysLeft<=SOON_DAYS)) status='soon';
+    const frac = Math.max(0, Math.min(1, Math.max(kmFrac, tFrac)));
+    return {...it, km, mo, last: base, dueKm, kmLeft, dueDate, daysLeft, status, frac};
+  });
+}
+const rank = {over:0, soon:1, ok:2};
+const sortItems = (a,b) => rank[a.status]-rank[b.status] || b.frac-a.frac;
+const allNames = () => { const m = {}; carList().forEach(c => itemsFor(c).forEach(i => m[i.id] = m[i.id] || i.name)); return m; };
+
+/* ============ Render ============ */
+function render(){
+  const cars = carList(), c = cur();
+  $('carSeg').innerHTML = cars.map(x=>`<button data-car="${esc(x.id)}" class="${c&&x.id===c.id?'on':''}">${esc(x.name.replace(/^Volvo /,''))}</button>`).join('')
+    + `<button class="add" id="addCar" aria-label="Add car">＋ Add</button>`;
+  const empty = !c;
+  $('garageEmpty').classList.toggle('hidden', !empty || !synced);
+  $('main').classList.toggle('hidden', empty);
+  $('carSeg').classList.toggle('hidden', empty);
+  $('logBtn').classList.toggle('hidden', empty);
+  if(empty) return;
+
+  $('carName').textContent = c.name + (c.reg ? ` · ${c.reg}` : '');
+  $('carSpec').textContent = specOf(c);
+  $('severe').checked = !!c.severe;
+  if(document.activeElement !== $('kmInput')) $('kmInput').value = c.km!=null ? fmt(c.km) : '';
+  $('kmUpdated').textContent = c.km==null ? 'Enter the current mileage to see km-based due jobs.'
+    : `Updated ${c.kmAt||''}` + (c.assumed ? ' · assuming on-schedule history' : '');
+
+  const items = compute(c).sort(sortItems);
+  const n = s => items.filter(i=>i.status===s).length;
+  $('nOver').textContent=n('over'); $('nSoon').textContent=n('soon'); $('nOk').textContent=n('ok');
+  const due = items.filter(i=>i.status!=='ok'), ok = items.filter(i=>i.status==='ok');
+  $('dueHead').textContent = due.length ? 'Needs attention' : 'Needs attention: nothing right now';
+  $('dueList').innerHTML = due.length ? due.map(i=>itemHTML(i,c)).join('') : `<div class="card empty">All caught up ✓</div>`;
+  $('okList').innerHTML = ok.map(i=>itemHTML(i,c)).join('');
+  $('okHead').classList.toggle('hidden', !ok.length);
+  renderNag();
+  $('hint').classList.toggle('hidden', !synced || S.log.some(e=>e.car===c.id) || c.assumed);
+
+  const names = allNames();
+  const hist = S.log.filter(e=>e.car===c.id).sort((a,b)=>b.date.localeCompare(a.date)||b.km-a.km);
+  $('histList').innerHTML = hist.length ? hist.map(e=>histHTML(e,names)).join('') :
+    `<div class="card empty">No services logged yet.<br>Tap <b>Log service</b> to add one, including past services from your service book.</div>`;
+}
+function leftText(i){
+  const parts=[];
+  if(i.kmLeft!=null) parts.push(i.kmLeft<=0 ? `${fmt(-i.kmLeft)} km over` : `${fmt(i.kmLeft)} km left`);
+  if(i.daysLeft!=null){
+    const d=i.daysLeft, a=Math.abs(d), t = a>=60 ? `${Math.round(a/30.4)} mo` : `${a} days`;
+    parts.push(d<=0 ? `${t} overdue` : `${t} left`);
+  }
+  return parts.join(' · ') || 'Enter mileage';
+}
+function itemHTML(i, c){
+  const color = i.status==='over'?'var(--over)':i.status==='soon'?'var(--soon)':'var(--ok)';
+  const label = i.status==='over'?'Overdue':i.status==='soon'?'Due soon':'OK';
+  const interval = [i.km?`${fmt(i.km)} km`:null, i.mo?(i.mo%12===0?`${i.mo/12} yr`:`${i.mo} mo`):null].filter(Boolean).join(' / ');
+  const lastTxt = i.last ? (i.last.assumed ? `Assumed done on schedule around ${i.last.date.slice(0,7)} at ~${fmt(i.last.km)} km (not logged)` : `Last done ${i.last.date} at ${fmt(i.last.km)} km`)
+                         : `Not logged: counting from first registration (${c.firstReg})`;
+  const dueTxt = [i.dueKm?`${fmt(i.dueKm)} km`:null, i.dueDate?dstr(i.dueDate):null].filter(Boolean).join(' or ');
+  return `<div class="card item" data-item="${i.id}">
+    <div><div class="t">${esc(i.name)}</div>
+      <div class="tags" style="margin-top:4px"><span class="tag ${i.kind}">${i.kind==='volvo'?'SCHEDULE':'EXTRA'}</span><span class="sub">every ${interval}${c.severe&&(i.sKm||i.sMo)?' (severe)':''}</span></div></div>
+    <span class="status ${i.status}">${label}</span>
+    <div class="bar"><i style="width:${Math.max(3,i.frac*100)}%;background:${color}"></i></div>
+    <div class="meta"><span>${leftText(i)}</span><span>Due ${dueTxt||'–'}</span></div>
+    <div class="detail"><p>${esc(i.note)}</p><p>${esc(lastTxt)}.</p><p><i>Source: ${esc(SRC[i.src]||'')}</i></p><p class="verify${i.id==='belt'?' critical':''}">${i.id==='belt' ? '⚠ Safety-critical: a wrong interval can destroy the engine. Confirm the correct interval for your exact engine with the manufacturer or an authorised workshop before relying on it.' : '⚠ AI-compiled estimate. Verify it against your official service booklet or an authorised workshop before acting.'}</p><button class="btn ghost" data-done="${i.id}">✓ Mark done…</button></div>
+  </div>`;
+}
+function histHTML(e, names){
+  return `<div class="card h">
+    <div class="h-top"><b>${esc(e.date)}</b><span class="sub">${fmt(e.km)} km${e.cost?` · ${esc(e.cost)} kr`:''}</span></div>
+    ${e.shop?`<div class="sub">${esc(e.shop)}</div>`:''}
+    <ul>${e.items.map(id=>`<li>${esc(names[id]||id)}</li>`).join('')}</ul>
+    ${e.notes?`<div class="sub" style="margin-top:6px">${esc(e.notes)}</div>`:''}
+    <div class="acts"><button class="btn ghost" data-edit="${esc(e.id)}">Edit</button><button class="btn danger" data-del="${esc(e.id)}">Delete</button></div>
+  </div>`;
+}
+
+function closeSheets(){ ['logScrim','setScrim','carScrim','aboutScrim'].forEach(id=>$(id).classList.remove('on')); document.body.classList.remove('sheet-open'); }
+function openSheet(id){ $(id).classList.add('on'); document.body.classList.add('sheet-open'); }
+
+/* ============ Log sheet ============ */
+let editing = null;
+function openLog(entry, only){
+  const c = cur(); if(!c) return;
+  editing = entry ? entry.id : null;
+  $('logTitle').textContent = entry ? 'Edit service' : `Log service · ${c.name}`;
+  const items = compute(c).sort(sortItems);
+  $('fDate').value = entry ? entry.date : today();
+  $('fKm').value = entry ? entry.km : (c.km ?? '');
+  $('fShop').value = entry?.shop || ''; $('fCost').value = entry?.cost || ''; $('fNotes').value = entry?.notes || '';
+  $('fChecks').innerHTML = items.map(i => {
+    const on = entry ? entry.items.includes(i.id) : only ? i.id===only : i.status==='over';
+    const col = i.status==='over'?'var(--over)':i.status==='soon'?'var(--soon)':'var(--line)';
+    return `<label class="check"><input type="checkbox" value="${i.id}" ${on?'checked':''}><span class="dot" style="background:${col}"></span><span>${esc(i.name)}</span></label>`;
+  }).join('');
+  openSheet('logScrim');
+}
+$('logForm').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const c = cur(); if(!c) return;
+  const items = [...$('fChecks').querySelectorAll('input:checked')].map(x=>x.value);
+  const km = num($('fKm').value);
+  if(!items.length){ toast('Tick at least one job'); return; }
+  if(km==null){ toast('Enter the odometer reading'); return; }
+  const e = {id: editing || newId('e'), car:c.id, date:$('fDate').value, km, items,
+    shop:$('fShop').value.trim(), cost:$('fCost').value.trim(), notes:$('fNotes').value.trim()};
+  const was = editing;
+  if(editing) S.log = S.log.map(x=>x.id===editing?e:x); else S.log.push(e);
+  persistEntry(e);
+  if(c.km==null || km>c.km){ c.km=km; c.kmAt=e.date; persistCar(c.id); }
+  closeSheets(); render(); toast(was?'Service updated':'Service logged');
+});
+$('logCancel').onclick = closeSheets;
+$('logBtn').onclick = () => openLog(null);
+
+/* ============ Car sheet ============ */
+let carEditing = null, autoName = '';
+function fillSelect(sel, opts, value){
+  sel.innerHTML = opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');
+  sel.value = opts.some(([v])=>String(v)===String(value)) ? value : opts[0][0];
+}
+function refreshCarForm(changed){
+  const model = $('cModel').value, m = modelOf(model);
+  if(changed==='model' || changed==='init'){
+    const years = []; for(let y=m.to; y>=m.from; y--) years.push([y,y]);
+    fillSelect($('cYear'), years, changed==='init' ? $('cYear').dataset.v : $('cYear').value);
+  }
+  const year = +$('cYear').value;
+  fillSelect($('cPt'), ptOptions(model, year).map(id=>[id, PT[id].name]), changed==='init' ? $('cPt').dataset.v : $('cPt').value);
+  const pt = $('cPt').value;
+  fillSelect($('cGb'), gbOptions(pt, year).map(id=>[id, GB[id].name]), changed==='init' ? $('cGb').dataset.v : $('cGb').value);
+  const ev = PT[pt].fuel==='bev', o = $('cAwd').options;
+  o[0].text = ev ? 'Single motor' : 'Front-wheel drive'; o[1].text = ev ? 'Dual motor (AWD)' : 'All-wheel drive (AWD)';
+  const suggested = 'Volvo ' + model;
+  if(!$('cName').value.trim() || $('cName').value===autoName){ $('cName').value = suggested; }
+  autoName = suggested;
+  if(changed==='year' && (!$('cFirst').value || $('cFirst').value.slice(0,4)!==String(year))) $('cFirst').value = year + '-01-01';
+}
+function openCar(car){
+  carEditing = car ? car.id : null;
+  $('carTitle').textContent = car ? 'Edit car' : 'Add car';
+  $('cSave').textContent = car ? 'Save' : 'Add car';
+  $('cRemove').classList.toggle('hidden', !car);
+  fillSelect($('cModel'), MODELS.map(m=>[m.name, `${m.name} (${m.from}–${m.to===NOW_YEAR?'':m.to})`]), car ? car.model : 'XC60');
+  $('cYear').dataset.v = car ? car.year : modelOf($('cModel').value).to;
+  $('cPt').dataset.v = car ? car.pt : '';
+  $('cGb').dataset.v = car ? car.gb : '';
+  $('cName').value = car ? car.name : '';
+  autoName = car ? 'Volvo ' + car.model : '';
+  $('cAwd').value = car && car.awd ? '1' : '0';
+  $('cReg').value = car ? car.reg : '';
+  $('cKm').value = car && car.km!=null ? car.km : '';
+  $('cAssume').checked = car ? !!car.assumed : false;
+  refreshCarForm('init');
+  $('cFirst').value = car ? car.firstReg : ($('cYear').value + '-01-01');
+  openSheet('carScrim');
+}
+$('cModel').addEventListener('change', ()=>refreshCarForm('model'));
+$('cYear').addEventListener('change', ()=>refreshCarForm('year'));
+$('cPt').addEventListener('change', ()=>refreshCarForm('pt'));
+$('cCancel').onclick = closeSheets;
+$('carForm').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const km = num($('cKm').value), assumed = $('cAssume').checked;
+  if(assumed && km==null){ toast('Enter the current mileage to assume on-schedule history'); $('cKm').focus(); return; }
+  const prev = carEditing ? S.cars[carEditing] : null;
+  const id = carEditing || newId('c');
+  const c = normCar(id, Object.assign({}, prev||{}, {
+    model:$('cModel').value, year:+$('cYear').value, pt:$('cPt').value, gb:$('cGb').value,
+    awd: $('cAwd').value==='1',
+    name:$('cName').value.trim() || ('Volvo ' + $('cModel').value), reg:$('cReg').value.trim().toUpperCase(),
+    firstReg:$('cFirst').value, assumed, added: prev ? prev.added : Date.now()
+  }));
+  if(km!=null && km !== (prev && prev.km)){ c.km = km; c.kmAt = today(); }
+  S.cars[id] = c; setActive(id); persistCar(id);
+  closeSheets(); render(); toast(prev ? 'Car updated' : `${c.name} added`);
+});
+$('cRemove').onclick = () => {
+  const c = S.cars[carEditing]; if(!c) return;
+  closeSheets();
+  ask(`Remove ${c.name}?`, 'The car and all its service history will be deleted. This cannot be undone.', 'Remove car').then(ok => {
+    if(!ok) return;
+    const entries = S.log.filter(e=>e.car===c.id);
+    delete S.cars[c.id]; S.log = S.log.filter(e=>e.car!==c.id);
+    removeCarDocs(c.id, entries); setActive(carList()[0]?.id || null); render(); toast(`${c.name} removed`);
+  });
+};
+$('editCar').onclick = () => openCar(cur());
+$('addFirst').onclick = () => openCar(null);
+
+/* ============ Events ============ */
+$('carSeg').addEventListener('click', e => {
+  if(e.target.closest('#addCar')) return openCar(null);
+  const b = e.target.closest('[data-car]'); if(b){ setActive(b.dataset.car); render(); }
+});
+$('tabSeg').addEventListener('click', e => {
+  const b=e.target.closest('[data-tab]'); if(!b) return;
+  [...$('tabSeg').children].forEach(x=>x.classList.toggle('on',x===b));
+  $('tab-due').classList.toggle('hidden', b.dataset.tab!=='due');
+  $('tab-hist').classList.toggle('hidden', b.dataset.tab!=='hist');
+});
+function saveKm(){
+  const c = cur(), v = num($('kmInput').value); if(!c || v==null) return;
+  c.km=v; c.kmAt=today(); persistCar(c.id); $('kmInput').blur(); render(); toast('Mileage updated');
+}
+$('kmSave').onclick = saveKm;
+$('kmInput').addEventListener('keydown', e => { if(e.key==='Enter') saveKm(); });
+$('severe').addEventListener('change', e => { const c=cur(); if(!c) return; c.severe = e.target.checked; persistCar(c.id); render(); });
+$('assumeBtn').onclick = () => {
+  const c = cur(); if(!c) return;
+  if(c.km==null){ toast('Enter the current mileage first'); $('kmInput').focus(); return; }
+  c.assumed = true; persistCar(c.id); render(); toast('Assuming earlier service was done on schedule');
+};
+document.addEventListener('click', e => {
+  const dn = e.target.closest('[data-done]'); if(dn){ openLog(null, dn.dataset.done); return; }
+  const it = e.target.closest('.item'); if(it) it.classList.toggle('open');
+  const ed = e.target.closest('[data-edit]'); if(ed) openLog(S.log.find(x=>x.id===ed.dataset.edit));
+  const del = e.target.closest('[data-del]');
+  if(del){ const id=del.dataset.del; ask('Delete this entry?','The service record will be removed from the history.','Delete').then(ok=>{ if(!ok) return; S.log = S.log.filter(x=>x.id!==id); removeEntry(id); render(); toast('Entry deleted'); }); }
+});
+['logScrim','setScrim','carScrim','aboutScrim'].forEach(id => $(id).addEventListener('click', e => { if(e.target===$(id)) closeSheets(); }));
+
+/* backup */
+$('setClose').onclick = closeSheets;
+const fileName = () => `servicebok-backup-${today()}.json`;
+function backupText(){
+  return JSON.stringify({app:'servicebok', version:2, exported:new Date().toISOString(),
+    cars:Object.fromEntries(carList().map(c=>[c.id,carDoc(c)])), log:S.log}, null, 2);
+}
+function getLS(k){ try{ return localStorage.getItem(KEY+'.'+k); }catch(_){ return null; } }
+function markExported(){ try{ localStorage.setItem(KEY+'.exported', new Date().toISOString()); }catch(_){} renderBackup(); render(); }
+function renderBackup(){
+  const ex = getLS('exported');
+  $('lastBackup').textContent = ex ? `Last backup exported: ${ex.slice(0,10)}` : 'No backup exported from this browser yet.';
+  $('backupArea').value = backupText();
+  $('shareBtn').classList.toggle('hidden', !canShareFile());
+}
+function canShareFile(){
+  try{ return !!(navigator.canShare && navigator.canShare({files:[new File(['{}'], 'test.json', {type:'application/json'})]})); }catch(_){ return false; }
+}
+function renderNag(){
+  const has = carList().length > 0, ex = getLS('exported'), ch = getLS('changed');
+  let msg = '';
+  if(has && !ex) msg = 'You haven’t exported a backup yet. Browsers can delete stored data.';
+  else if(has && ch && ex && ch > ex && (Date.now() - Date.parse(ex)) > 30*864e5) msg = `Your last backup is from ${ex.slice(0,10)} and you’ve made changes since.`;
+  $('nagText').textContent = msg; $('backupNag').classList.toggle('hidden', !msg);
+}
+$('settingsBtn').onclick = () => { renderBackup(); openSheet('setScrim'); };
+$('nagBtn').onclick = () => { renderBackup(); openSheet('setScrim'); };
+$('exportBtn').onclick = () => {
+  try{
+    const blob = new Blob([backupText()], {type:'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName();
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+    markExported(); toast('Backup downloaded. Check your Downloads folder.');
+  }catch(_){ $('showDetails').open = true; toast('Download isn’t available here. Copy the backup text instead.'); }
+};
+$('shareBtn').onclick = () => {
+  const file = new File([backupText()], fileName(), {type:'application/json'});
+  navigator.share({files:[file], title:'Servicebok backup'}).then(markExported, e => { if(!e || e.name!=='AbortError') toast('Sharing didn’t work here. Use Download or Copy instead.'); });
+};
+$('copyBtn').onclick = () => {
+  const txt = backupText();
+  const manual = () => { $('showDetails').open = true; const t=$('backupArea'); t.value = txt; t.focus(); t.select(); toast('Copying was blocked. The text is selected: copy it manually.'); };
+  try{ navigator.clipboard.writeText(txt).then(()=>{ markExported(); toast('Backup copied. Paste it into a note or file to keep it.'); }, manual); }catch(_){ manual(); }
+};
+function restore(raw){
+  let d;
+  try{ d = JSON.parse(raw); if(!d || typeof d!=='object' || !d.cars || !Array.isArray(d.log)) throw 0; }
+  catch(_){ toast('That isn’t a valid Servicebok backup.'); return; }
+  const n = Object.keys(d.cars).length;
+  ask('Restore this backup?', `This replaces all cars and history in this browser with the backup (${n} car${n===1?'':'s'}, ${d.log.length} entr${d.log.length===1?'y':'ies'}).`, 'Restore').then(ok => {
+    if(!ok) return;
+    S = fromSaved(d); saveLocal();
+    if(!S.cars[active]) setActive(carList()[0]?.id || null);
+    closeSheets(); render(); toast(`Restored ${Object.keys(S.cars).length} cars and ${S.log.length} entries`);
+  });
+}
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = async e => { const f = e.target.files[0]; e.target.value=''; if(f) restore(await f.text()); };
+$('pasteBtn').onclick = () => { const t = $('pasteArea').value.trim(); if(!t){ toast('Paste the backup text first.'); return; } restore(t); };
+$('resetBtn').onclick = () => { closeSheets(); ask('Erase all data?','All cars, mileage and service history will be deleted. This cannot be undone.','Erase everything').then(ok=>{ if(!ok) return; const oc=S.cars, ol=S.log; S={cars:{}, log:[]}; persistAll(oc, ol); setActive(null); render(); toast('All data erased'); }); };
+
+/* theme */
+function applyTheme(t){ if(t) document.documentElement.dataset.theme=t; else delete document.documentElement.dataset.theme; }
+let theme=null; try{ theme=localStorage.getItem(KEY+'.theme'); }catch(_){}
+applyTheme(theme);
+$('themeBtn').onclick = () => {
+  const dark = theme ? theme==='dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  theme = dark?'light':'dark'; applyTheme(theme); try{ localStorage.setItem(KEY+'.theme',theme); }catch(_){}
+};
+
+const ACCEPT_KEY = KEY + '.accepted', ACCEPT_VERSION = '1.0';
+function accepted(){ try{ return localStorage.getItem(ACCEPT_KEY) === ACCEPT_VERSION; }catch(_){ return false; } }
+let acceptedThisVisit = false;
+function showGate(){ if(acceptedThisVisit || accepted()) return; $('gateScrim').classList.add('on'); document.body.classList.add('sheet-open'); }
+$('gateCheck').addEventListener('change', e => { $('gateOk').disabled = !e.target.checked; });
+$('gateOk').onclick = () => {
+  if(!$('gateCheck').checked) return;
+  acceptedThisVisit = true;
+  try{ localStorage.setItem(ACCEPT_KEY, ACCEPT_VERSION); }catch(_){}
+  $('gateScrim').classList.remove('on'); document.body.classList.remove('sheet-open');
+};
+$('gateRead').onclick = () => $('aboutScrim').classList.add('on');
+$('aboutBtn').onclick = () => openSheet('aboutScrim');
+$('aboutClose').onclick = () => { $('aboutScrim').classList.remove('on'); if(!$('gateScrim').classList.contains('on')) document.body.classList.remove('sheet-open'); };
+
+render();
+connect();
+showGate();
+</script>
+
+</html>
